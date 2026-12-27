@@ -1,10 +1,10 @@
-// Run on a native Linux runner. Substitute a private Unix listener for systemd
+// Run on a native Linux or macOS runner. Substitute a private Unix listener for systemd
 // socket activation; both Iroh endpoints and the bundled pi-env are real.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,7 +13,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { invite, slotOf } from "../../plugins/hydra/invite.ts";
 import { readReport } from "../../plugins/hydra/metrics.server.ts";
 
-const dir = await mkdtemp(join(tmpdir(), "hydra-"));
+const dir = await mkdtemp(join(await realpath(tmpdir()), "hydra-"));
 const socket = join(dir, "env");
 const home = join(dir, "execution home");
 const shell = "/bin/bash";
@@ -248,6 +248,36 @@ try {
 	await rm(pin);
 	assert.equal((await report("day")).path, "unpaired");
 	await wait(async () => (await pathStatus(parent, slot)) === "offline");
+	// A supervised parent must not outlive a Pi that was killed.
+	const orphaned = join(dir, "o");
+	await mkdir(orphaned, { mode: 0o700 });
+	await writeFile(join(orphaned, "distribution"), await readFile(join(parent, "distribution")));
+	const supervisor = spawn(
+		process.execPath,
+		[
+			"-e",
+			`const { pid } = require("node:child_process").spawn(process.argv[1], ["parent", process.argv[2], "127.0.0.1:0"], {
+				env: { PI_HYDRA_SUPERVISOR_PID: String(process.pid) }, stdio: "ignore" });
+			console.log(pid); setInterval(() => {}, 1000);`,
+			binary,
+			orphaned,
+		],
+		{ stdio: ["ignore", "pipe", "inherit"] },
+	);
+	children.add(supervisor);
+	supervisor.on("exit", () => children.delete(supervisor));
+	const [supervised] = await once(createInterface({ input: supervisor.stdout }), "line");
+	await wait(() => exists(join(orphaned, "connect")));
+	supervisor.kill("SIGKILL");
+	await wait(() => {
+		try {
+			process.kill(Number(supervised), 0);
+			return false;
+		} catch (e) {
+			if (e.code !== "ESRCH") throw e;
+			return true;
+		}
+	});
 } finally {
 	for (const p of children) await stop(p);
 	if (relay) {

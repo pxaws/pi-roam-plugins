@@ -143,7 +143,8 @@ it("keeps hold and grant budgets independent and bounded at each scope", () => {
 });
 
 it("releases a failed native allocation but keeps a closing broker charged until cleanup", async () => {
-	const dir = await mkdtemp(join(tmpdir(), "hydra-budget-"));
+	// The nested broker sockets would exceed the 103-byte limit under macOS's long TMPDIR.
+	const dir = await mkdtemp("/tmp/hydra-budget-");
 	const previous = process.env.TMPDIR;
 	const reserve = budget();
 	const make = (lifetime?: AbortSignal) =>
