@@ -4,6 +4,16 @@ Community and operator plugins for **Pi Roam** (`@earendil-works/pi-roam`). Ever
 
 Browse the full catalogue and planned roadmap at **[rcarmo.github.io/pi-roam-plugins](https://rcarmo.github.io/pi-roam-plugins/)**.
 
+## About this fork
+
+This fork of [rcarmo/pi-roam-plugins](https://github.com/rcarmo/pi-roam-plugins) lets the **Hydra** plugin run on a Mac. Everything else follows upstream.
+
+Some remote Linux machines are reachable only through a VPN and several manual steps, so Pi Roam cannot use them directly over SSH. Hydra solves this by letting the remote machine dial out to Pi Roam, but its parent program runs only on Linux upstream. Someone with Pi Roam on a Mac would need another Linux server just for that. With this fork, the parent runs on the Mac beside Pi Roam.
+
+**The macOS changes are vibe-coded:** an AI coding agent wrote them, including the tests and the guide. They were tested on one Mac with one remote ARM64 Linux host. Review the code before you rely on it.
+
+To set it up, follow **[Run Hydra on a Mac](tools/hydra/macos.md)**. For the other plugins, use the upstream instructions below.
+
 ## Install
 
 From the **Plugins** view in Pi Roam (**Add plugin**), enter `git:github.com/rcarmo/pi-roam-plugins`, or install from the CLI:
